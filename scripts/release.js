@@ -11,6 +11,7 @@ const { name, version } = JSON.parse(
   fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'),
 );
 const tag = `v${version}`;
+const filesWithActionExamples = ['README.md', 'docs/CLI.md', 'docs/README.npm.md'];
 
 function fail(message) {
   console.error(`ERROR: ${message}`);
@@ -52,6 +53,7 @@ function checkRepository() {
     fail('HEAD is not origin/main. Release from an up-to-date main.');
   }
   checkActionDefault();
+  checkActionExamples();
   claimTag();
 }
 
@@ -60,6 +62,18 @@ function checkActionDefault() {
   const pinned = /version:[\s\S]*?default: "([^"]+)"/.exec(action);
   if (!pinned || pinned[1] !== version) {
     fail(`action.yml installs CLI ${pinned ? pinned[1] : '(none)'} by default; set it to ${version}.`);
+  }
+}
+
+function checkActionExamples() {
+  const stale = filesWithActionExamples.flatMap((file) => {
+    const text = fs.readFileSync(path.join(rootDir, file), 'utf8');
+    return [...text.matchAll(/milad-hub\/deprecated-tracker@([^\s`]+)/g)]
+      .filter(([, ref]) => ref !== tag)
+      .map(([, ref]) => `${file} (${ref})`);
+  });
+  if (stale.length) {
+    fail(`Action examples do not use ${tag}: ${stale.join(', ')}.`);
   }
 }
 
