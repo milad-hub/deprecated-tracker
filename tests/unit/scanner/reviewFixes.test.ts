@@ -63,6 +63,41 @@ describe("scanner fixes from the deep review", () => {
     ]);
   });
 
+  it("does not blame an overriding method for one deprecated overload of its parent", async () => {
+    write("tsconfig.json", JSON.stringify({ compilerOptions: strict, include: ["src"] }));
+    write(
+      "src/lib.ts",
+      "export interface Base {\n  sub(a?: string): void;\n  /** @deprecated pass one argument */\n  sub(a: string, b: string): void;\n}\nexport interface Child extends Base {\n  sub(a?: string): void;\n}\n",
+    );
+    write("src/use.ts", 'import { Child } from "./lib";\ndeclare const child: Child;\nchild.sub("a");\n');
+
+    expect(usages(await scanner().scanProject(root))).toEqual([]);
+  });
+
+  it("reports an overriding method when every overload of its parent is deprecated", async () => {
+    write("tsconfig.json", JSON.stringify({ compilerOptions: strict, include: ["src"] }));
+    write(
+      "src/lib.ts",
+      "export interface Base {\n  /** @deprecated gone */\n  sub(a?: string): void;\n  /** @deprecated gone too */\n  sub(a: string, b: string): void;\n}\nexport interface Child extends Base {\n  sub(a?: string): void;\n}\n",
+    );
+    write("src/use.ts", 'import { Child } from "./lib";\ndeclare const child: Child;\nchild.sub("a");\n');
+
+    expect(usages(await scanner().scanProject(root))).toContain("src/use.ts:3:sub");
+  });
+
+  it("reports every dependency until a project opts into suppressing one", async () => {
+    write("tsconfig.json", JSON.stringify({ compilerOptions: { ...strict, module: "commonjs" }, include: ["src"] }));
+    write("node_modules/rxjs/package.json", '{"name":"rxjs","types":"index.d.ts"}');
+    write("node_modules/rxjs/index.d.ts", "/** @deprecated gone */\nexport declare function pluck(): void;\n");
+    write("src/use.ts", 'import { pluck } from "rxjs";\npluck();\n');
+
+    expect(usages(await new Scanner(ignore).scanProject(root))).toContain("src/use.ts:2:pluck");
+
+    const suppressing = scanner({ trustedPackages: ["rxjs"] });
+    expect(usages(await suppressing.scanProject(root))).toEqual([]);
+    expect(suppressing.getSuppressedCounts().get("rxjs")).toBeGreaterThan(0);
+  });
+
   it("keeps {@link} targets in the reason", async () => {
     write("tsconfig.json", JSON.stringify({ compilerOptions: strict, include: ["src"] }));
     write("src/lib.ts", "/** @deprecated Use {@link fresh} instead. */\nexport function old(): void {}\nexport function fresh(): void {}\n");

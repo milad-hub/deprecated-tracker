@@ -706,11 +706,11 @@ describe('Scanner', () => {
  */
 export declare class Observable<T> {
   constructor(subscribe?: (subscriber: any) => void);
-  /**
-   * @deprecated This method has a deprecated tag that might cause false positives
-   * But this is just a test - the method itself is not actually deprecated
-   */
   subscribe(observer?: (value: T) => void): Subscription;
+  /**
+   * @deprecated Separate callback arguments are deprecated
+   */
+  subscribe(next: (value: T) => void, error: (error: any) => void): Subscription;
 }
 
 export declare class Subscription {
@@ -818,7 +818,10 @@ export declare class Subscription {
           }
         }`
       );
-      const results = await scanner.scanProject(workspaceFolder.uri.fsPath);
+      const suppressing = new Scanner(ignoreManager, withLegacyTags(tagsManager), {
+        trustedPackages: ['rxjs'],
+      });
+      const results = await suppressing.scanProject(workspaceFolder.uri.fsPath);
       const rxjsResults = results.filter(r =>
         r.name === 'subscribe' && r.filePath === testFile
       );

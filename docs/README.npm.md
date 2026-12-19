@@ -115,7 +115,7 @@ Exit codes: **0** at or below the baseline · **1** above it · **2** bad usage 
 
 ```yaml
 - uses: actions/checkout@v5
-- uses: milad-hub/deprecated-tracker@v2.14.0
+- uses: milad-hub/deprecated-tracker@v3.0.0
 ```
 
 The composite action installs this package, ratchets against the baseline,
@@ -128,7 +128,7 @@ pull request it skips that upload rather than failing. Inputs and outputs:
 
 Node 18+, and a `tsconfig.json` or `jsconfig.json` somewhere in the project — or just a `package.json`, in which case the JavaScript is scanned with a built-in config. Scans `.ts`, `.tsx`, `.js`, `.jsx`, `.mts`, `.cts`, `.mjs` and `.cjs`.
 
-Configuration comes from `.deprecatedtrackerrc` or a `deprecatedTracker` key in `package.json` — trusted packages, include/exclude globs, severity. See the [full reference](https://github.com/milad-hub/deprecated-tracker/blob/main/docs/CLI.md).
+Configuration comes from `.deprecatedtrackerrc` or a `deprecatedTracker` key in `package.json` — suppressed packages, include/exclude globs, severity. See the [full reference](https://github.com/milad-hub/deprecated-tracker/blob/main/docs/CLI.md).
 
 ## Configuration
 
@@ -136,7 +136,7 @@ Configuration comes from `.deprecatedtrackerrc` or a `deprecatedTracker` key in 
 
 ```json
 {
-  "trustedPackages": ["rxjs", "@angular/core"],
+  "suppressPackages": ["my-internal-lib"],
   "excludePatterns": ["**/*.spec.ts"],
   "customTags": [{ "tag": "@legacy", "description": "Kept for compatibility" }],
   "ignoreMethods": ["^internal_"]
@@ -147,7 +147,7 @@ Configuration comes from `.deprecatedtrackerrc` or a `deprecatedTracker` key in 
 - **`ignoreMethods`** takes regex sources, matched against the bare method name in every file.
 - **`scanTemplates`** set to `true` also scans the `<script>` blocks of `.svelte` files — SvelteKit's deprecated `$app/stores` imports, for example. Off by default because it can only add findings.
 - **`excludePatterns`** is how you ignore whole files.
-- **`suppressPackages`** is the current name for `trustedPackages`; both are read and merged.
+- **`suppressPackages`** lists npm packages whose deprecated APIs are not reported. Empty by default, so every dependency is reported. `trustedPackages` is the older name; both are read and merged.
 
 A rejected key warns on stderr and the run continues — a typo should not fail a commit, but it should not be silent either. An unknown key is named too, so `trustedPackage` cannot read as applied while doing nothing.
 

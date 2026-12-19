@@ -111,7 +111,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - uses: milad-hub/deprecated-tracker@v2.14.0
+      - uses: milad-hub/deprecated-tracker@v3.0.0
 ```
 
 Everything is optional:
@@ -119,7 +119,7 @@ Everything is optional:
 | Input | Default | Effect |
 |---|---|---|
 | `path` | `.` | Directory to scan |
-| `version` | `2.14.0` | npm version of the CLI to install; empty uses the one already on PATH |
+| `version` | `3.0.0` | npm version of the CLI to install; empty uses the one already on PATH |
 | `config` | — | Read the rules from this file instead of from the scanned tree |
 | `project-config` | `true` | False ignores `.deprecatedtrackerrc` and the `package.json` block |
 | `baseline` | — | Baseline file, if not the default in the scanned root |
@@ -150,7 +150,7 @@ the file off the base branch first:
           git fetch --depth=1 origin "$BASE_REF"
           git show "origin/$BASE_REF:.github/deprecated-tracker.json" \
             > "$RUNNER_TEMP/deprecated-tracker.json"
-      - uses: milad-hub/deprecated-tracker@v2.14.0
+      - uses: milad-hub/deprecated-tracker@v3.0.0
         with:
           config: ${{ runner.temp }}/deprecated-tracker.json
 ```
@@ -160,7 +160,7 @@ tree is merged into it. Where there is no base-branch file to pin, drop the
 project's configuration instead and scan with the built-in defaults:
 
 ```yaml
-      - uses: milad-hub/deprecated-tracker@v2.14.0
+      - uses: milad-hub/deprecated-tracker@v3.0.0
         with:
           project-config: "false"
 ```
@@ -273,7 +273,7 @@ FAIL — 1 deprecated item(s) on the lines you changed
 - **Custom tags and method ignores come from the config file, not the editor.** The editor's live in VS Code workspace storage, which nothing headless can read. Put `customTags` and `ignoreMethods` in `.deprecatedtrackerrc` (or the `deprecatedTracker` key in `package.json`) and the CLI honours them — that is the only route for a project that never installs the extension. `excludePatterns` is how you ignore whole files.
 - **A rejected config key warns on stderr and the run continues.** A typo must not fail a commit, but it must not be invisible either. An unknown key is named as well, so `trustedPackage` cannot read as applied while doing nothing.
 - **In CI, do not let the scanned tree write the rules.** `.deprecatedtrackerrc` lives in the repository, so on a fork's pull request the code under test supplies the configuration that judges it — and `{"excludePatterns": ["**/*"]}` yields `0 item(s) · PASS`. Use `--config` to pin the rules to a file outside the tree, or `--no-project-config` to drop them entirely. Every report names the config it read, how many exclude patterns it carried, how many packages it suppressed, and what that suppression removed.
-- **`suppressPackages` is the current name for `trustedPackages`.** "Trusted" reads as *safe to load* and means *do not report*. Both keys are read and merged.
+- **Every dependency is reported unless you suppress it.** `suppressPackages` lists npm packages whose deprecated APIs are not reported, and it is empty by default. `trustedPackages` is the older name for the same list; both keys are read and merged.
 
 ## For AI coding agents
 

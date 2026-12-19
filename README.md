@@ -198,7 +198,7 @@ Create a `.deprecatedtrackerrc` file in your project root — or put the same ob
 
 ```json
 {
-  "trustedPackages": ["rxjs", "lodash", "@angular/core", "my-internal-lib"],
+  "suppressPackages": ["my-internal-lib"],
   "excludePatterns": ["**/*.spec.ts", "**/*.test.ts", "**/test/**"],
   "includePatterns": ["src/**/*.ts"],
   "severity": "warning"
@@ -222,7 +222,7 @@ falling back to the defaults.
 
 ### Available Options
 
-- **suppressPackages** (or **trustedPackages**, the older name): npm packages whose deprecated APIs are not reported. When specified, it replaces the defaults; use an empty array to report every package. A scope entry like `@angular` covers every `@angular/*` package. Both keys are read and merged, so either name works. Whenever the list actually hides something, the report says how much and from which package — a suppressed zero is not a clean one.
+- **suppressPackages** (or **trustedPackages**, the older name): npm packages whose deprecated APIs are not reported. Empty by default, so every dependency is reported until you list one here. A scope entry like `@angular` covers every `@angular/*` package. Both keys are read and merged, so either name works. Whenever the list actually hides something, the report says how much and from which package — a suppressed zero is not a clean one.
 - **excludePatterns**: Glob patterns for files to exclude from scanning (e.g., `**/*.test.ts`). This is also how the CLI ignores whole files — there is no separate file-ignore key.
 - **includePatterns**: Glob patterns for files to include (when specified, only these files are scanned)
 - **severity**: `'info'`, `'warning'`, or `'error'` — sets the severity of reported items and the editor squiggle level
@@ -272,7 +272,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - uses: milad-hub/deprecated-tracker@v2.14.0
+      - uses: milad-hub/deprecated-tracker@v3.0.0
 ```
 
 That installs the CLI, ratchets against the committed baseline, annotates the
