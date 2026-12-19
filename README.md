@@ -272,7 +272,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - uses: milad-hub/deprecated-tracker@v2.9.0
+      - uses: milad-hub/deprecated-tracker@v2.14.0
 ```
 
 That installs the CLI, ratchets against the committed baseline, annotates the

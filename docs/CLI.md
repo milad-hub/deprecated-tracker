@@ -111,7 +111,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - uses: milad-hub/deprecated-tracker@v2.9.0
+      - uses: milad-hub/deprecated-tracker@v2.14.0
 ```
 
 Everything is optional:
@@ -150,7 +150,7 @@ the file off the base branch first:
           git fetch --depth=1 origin "$BASE_REF"
           git show "origin/$BASE_REF:.github/deprecated-tracker.json" \
             > "$RUNNER_TEMP/deprecated-tracker.json"
-      - uses: milad-hub/deprecated-tracker@v2.9.0
+      - uses: milad-hub/deprecated-tracker@v2.14.0
         with:
           config: ${{ runner.temp }}/deprecated-tracker.json
 ```
@@ -160,7 +160,7 @@ tree is merged into it. Where there is no base-branch file to pin, drop the
 project's configuration instead and scan with the built-in defaults:
 
 ```yaml
-      - uses: milad-hub/deprecated-tracker@v2.9.0
+      - uses: milad-hub/deprecated-tracker@v2.14.0
         with:
           project-config: "false"
 ```

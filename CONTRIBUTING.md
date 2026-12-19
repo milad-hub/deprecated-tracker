@@ -23,8 +23,10 @@ node scripts/bundle.js                            # bundle the extension and the
 ## Releasing
 
 Bump the version (`package.json`, both fields in `package-lock.json`, the
-placeholder in `.github/ISSUE_TEMPLATE/bug_report.yml`, the changelog heading),
-merge to `main`, then from a clean, up-to-date `main`:
+placeholder in `.github/ISSUE_TEMPLATE/bug_report.yml`, the changelog heading,
+the `version` default in `action.yml` and its row in `docs/CLI.md`, and the
+`uses: milad-hub/deprecated-tracker@vX.Y.Z` examples in `README.md`,
+`docs/CLI.md` and `docs/README.npm.md`), merge to `main`, then from a clean, up-to-date `main`:
 
 ```bash
 npm run publish-npm        # npm, asks for your 2FA code
