@@ -30,7 +30,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.ref_name }}
+          ref: main
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 20
@@ -47,15 +47,21 @@ jobs:
           node bin/deprecated-tracker.js . \
             --config .github/deprecated-tracker.json \
             --format shields \
-            --output .github/badges/deprecated.json \
+            --output "$RUNNER_TEMP/deprecated.json" \
             --quiet || [ "$?" -eq 1 ]
 
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: badges
+          path: badges
+
       - name: Commit the badge if the number moved
+        working-directory: badges
         run: |
-          git add .github/badges/deprecated.json
+          cp "$RUNNER_TEMP/deprecated.json" deprecated.json
+          git add deprecated.json
           if git diff --cached --quiet; then exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "chore: refresh the deprecation badge"
-          git pull --rebase
           git push
