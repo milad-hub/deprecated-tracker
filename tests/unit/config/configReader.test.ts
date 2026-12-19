@@ -79,8 +79,7 @@ describe('ConfigReader', () => {
         it('should return default configuration when no config files exist', async () => {
             const result = await configReader.loadConfiguration(testDir);
 
-            expect(result.trustedPackages).toContain('rxjs');
-            expect(result.trustedPackages).toContain('lodash');
+            expect(result.trustedPackages).toEqual([]);
             expect(result.excludePatterns).toEqual([]);
             expect(result.includePatterns).toEqual([]);
             expect(result.severity).toBe('warning');
@@ -91,7 +90,7 @@ describe('ConfigReader', () => {
 
             const result = await configReader.loadConfiguration(testDir);
 
-            expect(result.trustedPackages).toContain('rxjs');
+            expect(result.trustedPackages).toEqual([]);
         });
 
         it('should handle empty configuration file', async () => {
@@ -99,7 +98,7 @@ describe('ConfigReader', () => {
 
             const result = await configReader.loadConfiguration(testDir);
 
-            expect(result.trustedPackages).toContain('rxjs');
+            expect(result.trustedPackages).toEqual([]);
             expect(result.excludePatterns).toEqual([]);
         });
 
@@ -135,7 +134,7 @@ describe('ConfigReader', () => {
 
             const result = await configReader.loadConfiguration(testDir);
 
-            expect(result.trustedPackages).toContain('rxjs');
+            expect(result.trustedPackages).toEqual([]);
         });
 
         it('should validate excludePatterns as string array', async () => {
@@ -197,7 +196,7 @@ describe('ConfigReader', () => {
 
             const result = await configReader.loadConfiguration(testDir);
 
-            expect(result.trustedPackages).toContain('rxjs');
+            expect(result.trustedPackages).toEqual([]);
         });
 
         it('should handle package.json with non-object deprecatedTracker', async () => {
@@ -210,7 +209,7 @@ describe('ConfigReader', () => {
 
             const result = await configReader.loadConfiguration(testDir);
 
-            expect(result.trustedPackages).toContain('rxjs');
+            expect(result.trustedPackages).toEqual([]);
         });
 
         it('should apply all valid configuration options together', async () => {
@@ -247,7 +246,7 @@ describe('ConfigReader', () => {
                 'Unknown configuration key "trustedPackage". Expected one of: trustedPackages, suppressPackages, excludePatterns, includePatterns, severity, customTags, ignoreMethods, scanTemplates.',
             ]);
             expect(result.excludePatterns).toEqual(['**/*.spec.ts']);
-            expect(result.trustedPackages).toContain('rxjs');
+            expect(result.trustedPackages).toEqual([]);
         });
 
         it('should stay silent on a config that uses every schema key', async () => {
@@ -417,6 +416,6 @@ describe("resolveConfiguration", () => {
         expect(warnings).toContain(
             'Invalid suppressPackages configuration. Expected array of strings.'
         );
-        expect(resolved.config.trustedPackages).toContain('rxjs');
+        expect(resolved.config.trustedPackages).toEqual([]);
     });
 });

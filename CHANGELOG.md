@@ -20,6 +20,26 @@ If a version is missing from the channel you are looking at, the entry below
 tells you which artifact it changed. A release that touches only one artifact is
 noted as such in its own section.
 
+## [3.0.0]
+
+**Counts can rise after upgrading — re-run `--update-baseline` once.** Deprecated APIs from `rxjs`, `lodash`, `@angular/core`, `@angular/common`, `moment` and `underscore` used to be left out unless you configured otherwise. They are now reported like any other dependency. To keep the old behaviour, add this to `.deprecatedtrackerrc`:
+
+```json
+{
+  "suppressPackages": ["rxjs", "lodash", "@angular/core", "@angular/common", "moment", "underscore"]
+}
+```
+
+A project that already sets `suppressPackages` or `trustedPackages` sees no change from this.
+
+### Changed
+
+- **Every dependency is reported by default.** `suppressPackages` starts empty, and a package is hidden only when a project lists it. Reports still say how many findings the list hid, and from which packages.
+
+### Fixed
+
+- **An overriding method is no longer reported because one overload of its parent is deprecated.** Angular's `EventEmitter.subscribe()` was the common case: it inherits from RxJS, which deprecates only the form with separate callback arguments. An inherited method is now reported only when every overload is deprecated.
+
 ## [2.14.0]
 
 **Counts will rise after upgrading — re-run `--update-baseline` once.** The first fix below makes the scanner see code it has been missing since the first release, so a committed baseline is suddenly too low.

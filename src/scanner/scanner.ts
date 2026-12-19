@@ -1271,7 +1271,11 @@ export class Scanner {
       for (const clause of container.heritageClauses || []) {
         for (const heritageType of clause.types) {
           const type = checker.getTypeAtLocation(heritageType);
-          add(type.getProperty(declarationInfo.name)?.getDeclarations());
+          add(
+            this.deprecatedAsWhole(
+              type.getProperty(declarationInfo.name)?.getDeclarations(),
+            ),
+          );
         }
       }
     }
@@ -1283,7 +1287,26 @@ export class Scanner {
     node: ts.Identifier,
     declarations: readonly ts.Declaration[] | undefined,
   ): readonly ts.Declaration[] | undefined {
-    const isOverloadSet =
+    return this.isOverloadSet(declarations) && this.isCallee(node)
+      ? []
+      : this.deprecatedAsWhole(declarations);
+  }
+
+  private deprecatedAsWhole(
+    declarations: readonly ts.Declaration[] | undefined,
+  ): readonly ts.Declaration[] | undefined {
+    return !this.isOverloadSet(declarations) ||
+      declarations.every((declaration) =>
+        this.getCachedDeprecationInfo(declaration),
+      )
+      ? declarations
+      : [];
+  }
+
+  private isOverloadSet(
+    declarations: readonly ts.Declaration[] | undefined,
+  ): declarations is readonly ts.Declaration[] {
+    return (
       declarations !== undefined &&
       declarations.length > 1 &&
       declarations.every(
@@ -1291,18 +1314,8 @@ export class Scanner {
           ts.isFunctionDeclaration(declaration) ||
           ts.isMethodDeclaration(declaration) ||
           ts.isMethodSignature(declaration),
-      );
-    if (!isOverloadSet) {
-      return declarations;
-    }
-    if (this.isCallee(node)) {
-      return [];
-    }
-    return declarations.every((declaration) =>
-      this.getCachedDeprecationInfo(declaration),
-    )
-      ? declarations
-      : [];
+      )
+    );
   }
 
   private isCallee(node: ts.Identifier): boolean {

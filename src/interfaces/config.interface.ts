@@ -28,14 +28,7 @@ export interface DeprecatedTrackerConfig {
 }
 
 export const DEFAULT_CONFIG: DeprecatedTrackerConfig = {
-  trustedPackages: [
-    "rxjs",
-    "lodash",
-    "@angular/core",
-    "@angular/common",
-    "moment",
-    "underscore",
-  ],
+  trustedPackages: [],
   excludePatterns: [],
   includePatterns: [],
   severity: "warning",

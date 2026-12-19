@@ -231,7 +231,7 @@ describe("Scanner test project fixture", () => {
         "connect",
       ]),
     );
-    expect(edgeUsages).not.toContain("each");
+    expect(edgeUsages).toContain("each");
     expect(edgeUsages).not.toContain("modernCall");
     expect(getUsageDeclarationNames(results, strangeFile)).toContain(
       "oldFunction",
@@ -252,12 +252,10 @@ describe("Scanner test project fixture", () => {
       ]),
     );
     expect(
-      results.some(
-        (item) =>
-          item.deprecatedDeclaration?.filePath?.includes("lodash") ||
-          item.filePath.includes("lodash"),
+      results.filter((item) =>
+        item.deprecatedDeclaration?.filePath?.includes("lodash"),
       ),
-    ).toBe(false);
+    ).toHaveLength(2);
 
     const resultKeys = results.map((item) =>
       [
