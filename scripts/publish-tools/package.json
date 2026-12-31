@@ -1,0 +1,12 @@
+{
+  "name": "deprecated-tracker-publish-tools",
+  "private": true,
+  "description": "Locks the tools that package and publish the extension",
+  "dependencies": {
+    "@vscode/vsce": "4.1.1",
+    "ovsx": "1.5.0"
+  },
+  "overrides": {
+    "minimatch": "11.0.31"
+  }
+}

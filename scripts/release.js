@@ -7,6 +7,8 @@ const artifactsDir = path.join(rootDir, 'artifacts');
 const preparePackage = path.join(__dirname, 'pre-package.js');
 const npmCli = process.env.npm_execpath;
 const inCi = process.env.CI === 'true';
+const toolsDir = path.join(__dirname, 'publish-tools');
+const TOOLS = { vsce: '@vscode/vsce/vsce', ovsx: 'ovsx/bin/ovsx' };
 const { name, version } = JSON.parse(
   fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'),
 );
@@ -24,6 +26,19 @@ function node(args) {
 
 function npm(args) {
   node([npmCli, ...args]);
+}
+
+function tool(command, args) {
+  if (!npmCli) {
+    fail('run this through npm.');
+  }
+  const lock = fs.readFileSync(path.join(toolsDir, 'package-lock.json'), 'utf8');
+  const stamp = path.join(toolsDir, 'node_modules', '.installed-lock');
+  if (!fs.existsSync(stamp) || fs.readFileSync(stamp, 'utf8') !== lock) {
+    npm(['ci', '--prefix', toolsDir, '--ignore-scripts', '--no-audit', '--no-fund']);
+    fs.writeFileSync(stamp, lock);
+  }
+  node([path.join(toolsDir, 'node_modules', TOOLS[command]), ...args]);
 }
 
 function git(args) {
@@ -102,10 +117,10 @@ function claimTag() {
   }
 }
 
-function packageWith(readme, args) {
+function packageWith(readme, run) {
   node([preparePackage, 'pre', readme]);
   try {
-    npm(args);
+    run();
   } finally {
     node([preparePackage, 'post']);
   }
@@ -123,12 +138,20 @@ function prepare() {
   step('Package');
   fs.rmSync(artifactsDir, { recursive: true, force: true });
   fs.mkdirSync(artifactsDir, { recursive: true });
-  packageWith('docs/README.vscode.md', ['exec', '--yes', '--', '@vscode/vsce@4.1.0', 'package', '--out', artifactsDir]);
-  packageWith('docs/README.npm.md', ['pack', '--pack-destination', artifactsDir]);
+  packageWith('docs/README.vscode.md', () => tool('vsce', ['package', '--out', artifactsDir]));
+  packageWith('docs/README.npm.md', () => npm(['pack', '--pack-destination', artifactsDir]));
   return {
     vsix: artifact('.vsix'),
     tarball: artifact('.tgz'),
   };
+}
+
+function built() {
+  const vsix = path.join(artifactsDir, `${name}-${version}.vsix`);
+  if (!fs.existsSync(vsix)) {
+    fail(`${vsix} does not exist. Run the build step first.`);
+  }
+  return { vsix };
 }
 
 function artifact(extension) {
@@ -153,4 +176,4 @@ function tagRelease() {
   console.log(`Pushed ${tag}.`);
 }
 
-module.exports = { fail, npm, step, prepare, tagRelease, name, version, inCi };
+module.exports = { fail, npm, tool, step, prepare, built, tagRelease, name, version, inCi };

@@ -22,6 +22,10 @@ scripts/**
 web/**
 coverage/**
 .gitignore
+.gitattributes
+.npmignore
+.npmrc
+.pre-commit-hooks.yaml
 .yarnrc
 vsc-extension-quickstart.md
 

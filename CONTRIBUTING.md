@@ -37,7 +37,14 @@ npm is published only from a local machine. The extension also publishes
 itself from `.github/workflows/release.yml` whenever a `vX.Y.Z` tag is pushed,
 so after `npm run publish-npm` pushes the tag, running `publish-extension`
 locally is optional. The workflow needs no tokens: the Marketplace and Open VSX
-both trust it through trusted publishing.
+both trust it through trusted publishing. It builds the `.vsix` in one job,
+publishes that file from a second job that never installs the project's
+dependencies, and attaches it to a GitHub release with the changelog entry.
+
+`vsce` and `ovsx` are locked in `scripts/publish-tools`. To update one, change
+its version there and run `npm install --ignore-scripts` in that folder. Both
+need Node 22 or newer, so release with that even though the project itself
+supports Node 18.
 
 Each one starts from nothing: clean install, type-check, tests with coverage,
 package, publish, then push the `vX.Y.Z` tag if it is missing. A version that is

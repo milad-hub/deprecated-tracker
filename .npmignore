@@ -23,6 +23,7 @@ graphify-out/
 out/extension.js
 out/src/
 
+.gitattributes
 artifacts/
 *.tmp
 *.log
