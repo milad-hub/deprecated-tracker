@@ -29,6 +29,36 @@ jobs:
           name: vsix
           path: artifacts/*.vsix
           if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tarball
+          path: artifacts/*.tgz
+          if-no-files-found: error
+
+  npm:
+    name: publish to npm
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tarball
+          path: artifacts
+      - env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#v}"
+          if [ "$(npm view "deprecated-tracker@$version" version 2> /dev/null)" = "$version" ]; then echo "$version is already on npm."; exit 0; fi
+          npm publish "./artifacts/deprecated-tracker-$version.tgz" --ignore-scripts
 
   extension:
     name: publish to Marketplace and Open VSX
@@ -54,7 +84,7 @@ jobs:
 
   github:
     name: create the GitHub release
-    needs: extension
+    needs: [npm, extension]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

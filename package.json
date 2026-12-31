@@ -172,6 +172,7 @@
     "vscode:prepublish": "node scripts/bundle.js extension",
     "prepack": "node scripts/bundle.js cli",
     "test": "jest --config config/jest.config.js",
+    "release": "node scripts/tag-release.js",
     "publish-npm": "node scripts/publish.js",
     "publish-extension": "node scripts/publish-extension.js"
   },

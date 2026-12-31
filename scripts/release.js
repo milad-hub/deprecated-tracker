@@ -51,7 +51,7 @@ function step(title) {
 
 function checkRepository() {
   if (!npmCli) {
-    fail('run this through npm (npm run publish-npm / publish-extension).');
+    fail('run this through npm (npm run release).');
   }
   if (inCi) {
     const ref = process.env.GITHUB_REF_NAME;
@@ -176,4 +176,4 @@ function tagRelease() {
   console.log(`Pushed ${tag}.`);
 }
 
-module.exports = { fail, npm, tool, step, prepare, built, tagRelease, name, version, inCi };
+module.exports = { fail, npm, tool, step, checkRepository, prepare, built, tagRelease, name, version, inCi };
