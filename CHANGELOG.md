@@ -27,7 +27,7 @@ noted as such in its own section.
 ### Fixed
 
 - **`const { oldProp } = obj` is reported.** Only the renamed form, `{ oldProp: x }`, used to be.
-- **`--staged` checks what is being committed.** It used to read the files on disk, so a staged deprecated call passed the hook if it had been edited away without staging that edit.
+- **`--staged` checks the staged source.** It used to read the files on disk, so a staged deprecated call passed the hook if it had been edited away without staging that edit. Settings, `tsconfig.json` and the baseline are still read from disk.
 - **A Git failure no longer passes the hook.** `--staged` and `--changed` exit 3 with Git's own message when the changed files cannot be listed. They used to print "No staged files to scan." and exit 0.
 - **`diff.mnemonicPrefix` and `diff.noprefix` no longer break the changed-lines filter.** With either set in Git config, untouched lines were reported as new.
 - **`--changed` skips a file whose staged and unstaged edits cancel out.**

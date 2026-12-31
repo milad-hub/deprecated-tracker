@@ -263,7 +263,7 @@ FAIL — 1 deprecated item(s) on the lines you changed
 **Two details that make it safe to drop into any of the above:**
 
 - **Non-scannable paths are ignored.** A broad glob — `"*"` is a common lint-staged setting — hands over stylesheets, JSON and markdown. Only `.ts`, `.tsx`, `.js`, `.jsx`, `.mts`, `.cts`, `.mjs`, `.cjs` and `.svelte` reach the scanner.
-- **`--staged` reads the staged content.** A file edited again after staging is checked as it will be committed, not as it is on disk.
+- **`--staged` reads the staged content.** A source file edited again after staging is checked as it will be committed, not as it is on disk. Settings are still read from disk: `.deprecatedtrackerrc`, `package.json`, `tsconfig.json` and the baseline.
 - **A Git failure is not an empty set.** If Git cannot list the changed files, `--staged` and `--changed` exit 3 with Git's message.
 - **An empty staged set passes without scanning.** If nothing scannable is staged, the run prints `No staged files to scan.` and exits 0. It never falls back to scanning the whole project, which inside a hook would be both slow and the wrong verdict. Under `--format json` / `--format sarif` it emits an empty document instead of that sentence, so a parser is never handed prose.
 
