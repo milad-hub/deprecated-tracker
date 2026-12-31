@@ -216,6 +216,132 @@ describe("scanner fixes from the deep review", () => {
     expect(usages(await scanner().scanProject(root))).toEqual(["packages/a/src/index.js:3:old"]);
   });
 
+  it("reports a deprecated property read through destructuring shorthand", async () => {
+    write("tsconfig.json", JSON.stringify({ compilerOptions: strict, include: ["src"] }));
+    write(
+      "src/lib.ts",
+      "export interface Api {\n  /** @deprecated */\n  old: string;\n  fresh: string;\n  0: string;\n}\nexport declare const api: Api;\n",
+    );
+    write(
+      "src/use.ts",
+      [
+        'import { api } from "./lib";',
+        "const { old } = api;",
+        "const { old: renamed, ...rest } = api;",
+        "for (const { old: each } of [api]) void each;",
+        "const { inner: { old: deep } } = { inner: api };",
+        "const { fresh } = api;",
+        "const [first] = [api];",
+        'const key = "fresh" as const;',
+        "const { [key]: computed } = api;",
+        "void [old, renamed, rest, deep, fresh, first, computed];",
+      ].join("\n"),
+    );
+
+    expect(usages(await scanner().scanProject(root))).toEqual([
+      "src/use.ts:2:old",
+      "src/use.ts:3:old",
+      "src/use.ts:4:old",
+      "src/use.ts:5:old",
+    ]);
+  });
+
+  it("judges element access, destructuring and merged namespaces by the overload in use", async () => {
+    write("tsconfig.json", JSON.stringify({ compilerOptions: strict, include: ["src"] }));
+    write(
+      "src/lib.ts",
+      "export interface Api {\n  /** @deprecated string form */\n  method(x: string): void;\n  method(x: number): void;\n  /** @deprecated */\n  gone(): void;\n}\nexport declare const api: Api;\n/** @deprecated string form */\nexport function over(x: string): void;\nexport function over(x: number): void;\nexport function over(x: unknown) { void x; }\nexport namespace over { export const extra = 1; }\n",
+    );
+    write(
+      "src/use.ts",
+      [
+        'import { api, over } from "./lib";',
+        'api["method"](1);',
+        'api["method"]("a");',
+        'api["gone"]();',
+        "const { method, gone } = api;",
+        "over(1);",
+        'over("a");',
+        "void [over.extra, over, method, gone];",
+      ].join("\n"),
+    );
+
+    expect(usages(await scanner().scanProject(root))).toEqual([
+      "src/use.ts:3:method",
+      "src/use.ts:4:gone",
+      "src/use.ts:5:gone",
+      "src/use.ts:7:over",
+    ]);
+  });
+
+  it("reports the index signature only for keys that have no property of their own", async () => {
+    write("tsconfig.json", JSON.stringify({ compilerOptions: strict, include: ["src"] }));
+    write(
+      "src/use.ts",
+      'interface Bag {\n  /** @deprecated */\n  [key: string]: string;\n  known: string;\n}\ndeclare const bag: Bag;\nvoid bag["known"];\nvoid bag["other"];\n',
+    );
+
+    expect(usages(await scanner().scanProject(root))).toEqual(["src/use.ts:8:other"]);
+  });
+
+  it("tells a type from a value that shares its name", async () => {
+    write("tsconfig.json", JSON.stringify({ compilerOptions: strict, include: ["src"] }));
+    write(
+      "src/lib.ts",
+      [
+        "/** @deprecated */",
+        "export interface OldType { a: string }",
+        'export const OldType = { a: "x" };',
+        "export interface OldValue { a: string }",
+        "/** @deprecated */",
+        'export const OldValue = { a: "x" };',
+        "/** @deprecated */",
+        "export interface Neither { a: string }",
+        "/** @deprecated */",
+        'export const Neither = { a: "x" };',
+      ].join("\n"),
+    );
+    write(
+      "src/use.ts",
+      [
+        'import { OldType, OldValue, Neither } from "./lib";',
+        "export const a: OldType = OldType;",
+        "export const b: OldValue = OldValue;",
+        "export const c: Neither = Neither;",
+        "export type D = typeof OldType;",
+        'export { OldType, OldValue } from "./lib";',
+      ].join("\n"),
+    );
+
+    const found = (await scanner().scanProject(root))
+      .filter((item) => item.kind === "usage")
+      .map((item) => `${item.fileName}:${item.line}:${item.character}`)
+      .sort();
+    expect(found).toEqual(["use.ts:1:29", "use.ts:2:17", "use.ts:3:28", "use.ts:4:17", "use.ts:4:27"]);
+  });
+
+  it("matches a suppressed package to its @types package", async () => {
+    write(
+      "tsconfig.json",
+      JSON.stringify({ compilerOptions: { ...strict, module: "commonjs", types: [] }, include: ["src"] }),
+    );
+    for (const name of ["plain", "scope__pkg", "other"]) {
+      write(`node_modules/@types/${name}/package.json`, `{"name":"@types/${name}","version":"1.0.0","types":"index.d.ts"}`);
+      write(`node_modules/@types/${name}/index.d.ts`, "/** @deprecated */\nexport declare function old(): void;\n");
+    }
+    write(
+      "src/use.ts",
+      'import * as a from "plain";\nimport * as b from "@scope/pkg";\nimport * as c from "other";\na.old();\nb.old();\nc.old();\n',
+    );
+    const lines = async (trustedPackages: string[]): Promise<string[]> =>
+      usages(await scanner({ trustedPackages }).scanProject(root));
+
+    expect(await lines([])).toHaveLength(3);
+    expect(await lines(["plain", "@scope/pkg"])).toEqual(["src/use.ts:6:old"]);
+    expect(await lines(["@scope"])).toEqual(["src/use.ts:4:old", "src/use.ts:6:old"]);
+    expect(await lines(["@types"])).toEqual([]);
+  });
+
   it("keeps each Svelte component in its own scope", async () => {
     write("tsconfig.json", JSON.stringify({ compilerOptions: strict, include: ["src"] }));
     write("src/A.svelte", '<script lang="ts">\n  /** @deprecated */\n  function old(): void {}\n</script>\n');

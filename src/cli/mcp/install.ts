@@ -217,17 +217,14 @@ function uninstallCodex(scope: Scope, context: InstallContext): boolean {
   // Only the exact block this tool writes is removed. There is no TOML parser
   // here, and editing someone's config with a regex is how config files get
   // corrupted — so anything hand-modified is reported, not guessed at.
-  if (!existing.includes(codexSection())) {
+  if (!hasUntouchedCodexSection(existing)) {
     context.out(
       `${target} has a modified [mcp_servers.${SERVER_NAME}] section. Remove it by hand.`,
     );
     return false;
   }
 
-  writeText(
-    target,
-    existing.replace(codexSection(), "").replace(/\n{3,}/g, "\n\n"),
-  );
+  writeText(target, existing.replace(codexSection(), ""));
   context.out(`Removed from ${target}`);
   return true;
 }
@@ -240,6 +237,21 @@ function codexConfigPath(scope: Scope, context: InstallContext): string {
 
 function codexSectionHeader(): string {
   return `[mcp_servers.${SERVER_NAME}]`;
+}
+
+function hasUntouchedCodexSection(existing: string): boolean {
+  const [, ...afterSection] = existing.split(codexSection());
+  if (
+    afterSection.length !== 1 ||
+    existing.includes(`[mcp_servers.${SERVER_NAME}.`)
+  ) {
+    return false;
+  }
+  const nextLine = afterSection[0]
+    .split("\n")
+    .map((line) => line.trim())
+    .find((line) => line !== "" && !line.startsWith("#"));
+  return nextLine === undefined || nextLine.startsWith("[");
 }
 
 function codexSection(): string {

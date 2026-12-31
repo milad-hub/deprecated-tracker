@@ -226,6 +226,21 @@ describe("parseArgs", () => {
       });
     });
 
+    it("reads a dashed source file name after --files as a path, never as an option", () => {
+      const parsed = parseArgs(
+        ["--files", "src/use.ts", "--output=src/app.ts", "--format", "json"],
+        "/repo",
+      );
+      expect(parsed.ok && parsed.options).toMatchObject({
+        files: [
+          path.resolve("/repo", "src/use.ts"),
+          path.resolve("/repo", "--output=src/app.ts"),
+        ],
+        format: "json",
+      });
+      expect(parsed.ok && parsed.options.outputPath).toBeUndefined();
+    });
+
     it("still rejects an unknown flag after --files", () => {
       expect(parseArgs(["--files", "a.ts", "--nope"], "/repo")).toEqual({
         ok: false,

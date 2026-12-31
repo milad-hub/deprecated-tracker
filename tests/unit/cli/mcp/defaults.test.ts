@@ -48,7 +48,7 @@ describe("the default git runner", () => {
 
     expect(execMock).toHaveBeenCalledWith(
       "git",
-      ["diff", "--cached", "--name-only", "--relative", "--diff-filter=ACMR", "-z"],
+      ["diff", "HEAD", "--name-only", "--relative", "--diff-filter=ACMR", "-z"],
       expect.objectContaining({ cwd: "/repo" }),
     );
   });
@@ -60,7 +60,7 @@ describe("the default git runner", () => {
 
     expect(execMock).toHaveBeenCalledWith(
       "git",
-      ["-c", "core.quotePath=false", "diff", "HEAD", "--unified=0", "--no-color", "-M", "--relative"],
+      ["-c", "core.quotePath=false", "diff", "HEAD", "--unified=0", "--inter-hunk-context=0", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", "-M", "--relative"],
       expect.objectContaining({ cwd: "/repo" }),
     );
   });

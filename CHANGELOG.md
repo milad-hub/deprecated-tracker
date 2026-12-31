@@ -20,6 +20,23 @@ If a version is missing from the channel you are looking at, the entry below
 tells you which artifact it changed. A release that touches only one artifact is
 noted as such in its own section.
 
+## [3.0.1]
+
+**Counts can rise after upgrading — re-run `--update-baseline` once.** The first fix below makes the scanner see code it used to miss.
+
+### Fixed
+
+- **`const { oldProp } = obj` is reported.** Only the renamed form, `{ oldProp: x }`, used to be.
+- **`--staged` checks the staged source.** It used to read the files on disk, so a staged deprecated call passed the hook if it had been edited away without staging that edit. Settings, `tsconfig.json` and the baseline are still read from disk.
+- **A Git failure no longer passes the hook.** `--staged` and `--changed` exit 3 with Git's own message when the changed files cannot be listed. They used to print "No staged files to scan." and exit 0.
+- **`diff.mnemonicPrefix` and `diff.noprefix` no longer break the changed-lines filter.** With either set in Git config, untouched lines were reported as new.
+- **`--changed` skips a file whose staged and unstaged edits cancel out.**
+- **`api["method"]()`, destructured methods and functions merged with a namespace are judged by the overload in use**, not by any deprecated overload.
+- **Fewer false alarms on shared names.** A property with its own declaration is no longer blamed for a deprecated index signature, and a type and a value that share a name are judged separately.
+- **`suppressPackages: ["lodash"]` also covers `@types/lodash`**, and a scoped name covers its `@types/scope__name` package.
+- **A file name such as `--output=src/app.ts` after `--files` is read as a path.** It used to be taken as an option and overwrite `src/app.ts`.
+- **`mcp uninstall` for Codex leaves a section you added settings to alone** and asks you to remove it by hand. It could leave those settings under another server's section.
+
 ## [3.0.0]
 
 **Counts can rise after upgrading — re-run `--update-baseline` once.** Deprecated APIs from `rxjs`, `lodash`, `@angular/core`, `@angular/common`, `moment` and `underscore` used to be left out unless you configured otherwise. They are now reported like any other dependency. To keep the old behaviour, add this to `.deprecatedtrackerrc`:

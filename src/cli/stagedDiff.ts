@@ -20,7 +20,7 @@ const runGit: GitRunner = (args, cwd) =>
   execFileSync("git", args, {
     cwd,
     encoding: "utf8",
-    stdio: ["ignore", "pipe", "ignore"],
+    stdio: ["ignore", "pipe", "pipe"],
     maxBuffer: 32 * 1024 * 1024,
   });
 
@@ -37,14 +37,32 @@ export function listStagedFiles(
   cwd: string,
   git: GitRunner = runGit,
 ): string[] {
-  return splitPaths(
-    tryGit(
-      git,
-      ["diff", "--cached", "--name-only", "--relative", "--diff-filter=ACMR", "-z"],
-      cwd,
-    ),
-    cwd,
+  return splitPaths(git(changedNames("--cached"), cwd), cwd);
+}
+
+export function readStagedContents(
+  stagedFiles: readonly string[],
+  cwd: string,
+  git: GitRunner = runGit,
+): Map<string, string> {
+  const contents = new Map<string, string>();
+  if (stagedFiles.length === 0) {
+    return contents;
+  }
+  const staged = new Set(stagedFiles.map((filePath) => pathKey(filePath)));
+  const editedSinceStaging = onlyScannable(
+    splitPaths(git(changedNames(), cwd), cwd),
   );
+  for (const filePath of editedSinceStaging) {
+    const key = pathKey(filePath);
+    const relative = path.relative(cwd, filePath).split(path.sep).join("/");
+    const show = ["show", `:./${relative}`];
+    const content = staged.has(key) ? git(show, cwd) : tryGit(git, show, cwd);
+    if (content !== undefined) {
+      contents.set(key, content);
+    }
+  }
+  return contents;
 }
 
 /**
@@ -57,21 +75,32 @@ export function listWorkingTreeFiles(
   cwd: string,
   git: GitRunner = runGit,
 ): string[] {
+  const sinceHead = tryGit(git, changedNames("HEAD"), cwd);
+  const tracked =
+    sinceHead === undefined
+      ? [
+          ...listStagedFiles(cwd, git),
+          ...splitPaths(git(changedNames(), cwd), cwd),
+        ]
+      : splitPaths(sinceHead, cwd);
   return [
-    ...listStagedFiles(cwd, git),
+    ...tracked,
     ...splitPaths(
-      tryGit(
-        git,
-        ["diff", "--name-only", "--relative", "--diff-filter=ACMR", "-z"],
-        cwd,
-      ),
-      cwd,
-    ),
-    ...splitPaths(
-      tryGit(git, ["ls-files", "-z", "--others", "--exclude-standard"], cwd),
+      git(["ls-files", "-z", "--others", "--exclude-standard"], cwd),
       cwd,
     ),
   ].filter(unseen());
+}
+
+function changedNames(...against: string[]): string[] {
+  return [
+    "diff",
+    ...against,
+    "--name-only",
+    "--relative",
+    "--diff-filter=ACMR",
+    "-z",
+  ];
 }
 
 /**
@@ -83,15 +112,10 @@ export function collectWorkingTreeLineRanges(
   cwd: string,
   git: GitRunner = runGit,
 ): Map<string, ChangedLineRange[]> {
-  const head = diffByFile(git, ["HEAD"], cwd, filePaths);
-  const ranges = new Map<string, ChangedLineRange[]>();
-  for (const filePath of filePaths) {
-    const hunks = head.get(pathKey(path.resolve(filePath)));
-    if (hunks) {
-      ranges.set(pathKey(path.resolve(filePath)), addedRanges(hunks));
-    }
-  }
-  return ranges;
+  return addedRangesByFile(
+    diffByFile(git, ["HEAD"], cwd, filePaths),
+    filePaths,
+  );
 }
 
 function tryGit(
@@ -179,12 +203,30 @@ export function collectUnstagedLineRanges(
   cwd: string,
   git: GitRunner = runGit,
 ): Map<string, ChangedLineRange[]> {
-  const unstaged = diffByFile(git, [], cwd, filePaths);
+  return addedRangesByFile(diffByFile(git, [], cwd, filePaths), filePaths);
+}
+
+export function collectIndexLineRanges(
+  filePaths: readonly string[],
+  cwd: string,
+  git: GitRunner = runGit,
+): Map<string, ChangedLineRange[]> {
+  return addedRangesByFile(
+    diffByFile(git, ["--cached"], cwd, filePaths),
+    filePaths,
+  );
+}
+
+function addedRangesByFile(
+  hunksByFile: ReadonlyMap<string, DiffHunk[]>,
+  filePaths: readonly string[],
+): Map<string, ChangedLineRange[]> {
   const ranges = new Map<string, ChangedLineRange[]>();
   for (const filePath of filePaths) {
-    const hunks = unstaged.get(pathKey(path.resolve(filePath)));
+    const key = pathKey(path.resolve(filePath));
+    const hunks = hunksByFile.get(key);
     if (hunks) {
-      ranges.set(pathKey(path.resolve(filePath)), addedRanges(hunks));
+      ranges.set(key, addedRanges(hunks));
     }
   }
   return ranges;
@@ -210,7 +252,11 @@ function diffByFile(
     "diff",
     ...args,
     "--unified=0",
+    "--inter-hunk-context=0",
     "--no-color",
+    "--no-ext-diff",
+    "--src-prefix=a/",
+    "--dst-prefix=b/",
     "-M",
     "--relative",
   ];

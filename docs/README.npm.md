@@ -115,7 +115,7 @@ Exit codes: **0** at or below the baseline · **1** above it · **2** bad usage 
 
 ```yaml
 - uses: actions/checkout@v5
-- uses: milad-hub/deprecated-tracker@v3.0.0
+- uses: milad-hub/deprecated-tracker@v3.0.1
 ```
 
 The composite action installs this package, ratchets against the baseline,
