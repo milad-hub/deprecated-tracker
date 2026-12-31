@@ -29,28 +29,32 @@ the `version` default in `action.yml` and its row in `docs/CLI.md`, and the
 `docs/CLI.md` and `docs/README.npm.md`), merge to `main`, then from a clean, up-to-date `main`:
 
 ```bash
-npm run publish-npm        # npm, asks for your 2FA code
-npm run publish-extension  # VS Code Marketplace + Open VSX (needs VSCE_PAT and OVSX_PAT)
+npm run release
 ```
 
-npm is published only from a local machine. The extension also publishes
-itself from `.github/workflows/release.yml` whenever a `vX.Y.Z` tag is pushed,
-so after `npm run publish-npm` pushes the tag, running `publish-extension`
-locally is optional. The workflow needs no tokens: the Marketplace and Open VSX
-both trust it through trusted publishing. It builds the `.vsix` in one job,
-publishes that file from a second job that never installs the project's
-dependencies, and attaches it to a GitHub release with the changelog entry.
+That checks the versions, then creates and pushes the `vX.Y.Z` tag. The tag
+starts `.github/workflows/release.yml`, which does the rest:
+
+1. Installs from nothing, type-checks, runs the tests with coverage and builds
+   both packages.
+2. Publishes them to npm, the VS Code Marketplace and Open VSX from jobs that
+   never install the project's dependencies. No tokens are stored: all three
+   trust this workflow and its `release` environment through trusted publishing.
+3. Creates a GitHub release with the changelog entry and the `.vsix`.
+
+If one job fails, re-run only that job. A version that is already on a registry
+is skipped.
+
+`npm run publish-npm` (asks for your 2FA code) and `npm run publish-extension`
+(needs `VSCE_PAT` and `OVSX_PAT`) do the same work from your own machine. They
+are only a fallback for when the workflow cannot publish. Start all of these
+through npm: they call npm's own CLI through `process.env.npm_execpath`, which
+npm sets only for scripts it runs.
 
 `vsce` and `ovsx` are locked in `scripts/publish-tools`. To update one, change
 its version there and run `npm install --ignore-scripts` in that folder. Both
-need Node 22 or newer, so release with that even though the project itself
-supports Node 18.
-
-Each one starts from nothing: clean install, type-check, tests with coverage,
-package, publish, then push the `vX.Y.Z` tag if it is missing. A version that is
-already on a registry is skipped, so running a command twice, or the tag
-workflow after a local release, is safe. Both must be started through npm: they call npm's own
-CLI through `process.env.npm_execpath`, which npm sets only for scripts it runs.
+need Node 22 or newer, so use that for the fallback even though the project
+itself supports Node 18.
 
 ## What CI requires
 
