@@ -345,6 +345,32 @@ describe("Codex", () => {
       expect(read(cwd, ".codex", "config.toml")).toContain("my-own-build");
     });
 
+    it.each([
+      ["a key added after the block", "enabled = false\n"],
+      ["a key below a comment", "\n# mine\nenabled = false\n"],
+      ["a subtable", `\n[mcp_servers.${SERVER_NAME}.env]\nA = "1"\n`],
+    ])("refuses to remove a section with %s", (_label, added) => {
+      install("codex", "project", context());
+      const target = path.join(cwd, ".codex", "config.toml");
+      fs.appendFileSync(target, added);
+      const before = fs.readFileSync(target, "utf8");
+
+      expect(uninstall("codex", "project", context())).toBe(false);
+      expect(fs.readFileSync(target, "utf8")).toBe(before);
+    });
+
+    it("restores the rest of the file exactly", () => {
+      const target = path.join(cwd, ".codex", "config.toml");
+      const original = '[a]\nx = 1\n\n\n\n[b]\ny = 2\n';
+      fs.mkdirSync(path.dirname(target));
+      fs.writeFileSync(target, original);
+      install("codex", "project", context());
+      fs.appendFileSync(target, "\n[c]\nz = 3\n");
+
+      expect(uninstall("codex", "project", context())).toBe(true);
+      expect(fs.readFileSync(target, "utf8")).toBe(`${original}\n[c]\nz = 3\n`);
+    });
+
     it("delegates a user-scoped removal to the agent CLI", () => {
       const runAgentCli = jest.fn().mockReturnValue(true);
 

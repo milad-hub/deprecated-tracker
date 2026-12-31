@@ -9,31 +9,29 @@ const cwd = path.resolve('/repo');
 const at = (relative: string): string => path.resolve(cwd, relative);
 
 describe('listWorkingTreeFiles', () => {
-    it('asks git for the index, the working tree and untracked files', () => {
+    it('asks git for everything changed since HEAD and untracked files', () => {
         const git = jest.fn().mockReturnValue('');
 
         listWorkingTreeFiles(cwd, git);
 
         expect(git).toHaveBeenNthCalledWith(
             1,
-            ['diff', '--cached', '--name-only', '--relative', '--diff-filter=ACMR', '-z'],
+            ['diff', 'HEAD', '--name-only', '--relative', '--diff-filter=ACMR', '-z'],
             cwd
         );
         expect(git).toHaveBeenNthCalledWith(
             2,
-            ['diff', '--name-only', '--relative', '--diff-filter=ACMR', '-z'],
-            cwd
-        );
-        expect(git).toHaveBeenNthCalledWith(
-            3,
             ['ls-files', '-z', '--others', '--exclude-standard'],
             cwd
         );
     });
 
-    it('returns the union of all three lists', () => {
+    it('falls back to the index and the working tree before the first commit', () => {
         const git = jest
             .fn()
+            .mockImplementationOnce(() => {
+                throw new Error("ambiguous argument 'HEAD'");
+            })
             .mockReturnValueOnce('src/staged.ts\0')
             .mockReturnValueOnce('src/unstaged.ts\0')
             .mockReturnValueOnce('src/untracked.ts\0');
@@ -45,7 +43,6 @@ describe('listWorkingTreeFiles', () => {
         ]);
     });
 
-    // A file staged and then edited again appears in two of the three lists.
     it('reports a file appearing twice only once', () => {
         const git = jest
             .fn()
@@ -70,12 +67,14 @@ describe('listWorkingTreeFiles', () => {
         );
     });
 
-    it('survives a git that is missing or angry', () => {
+    it('fails when git is missing or angry instead of reporting no changes', () => {
         const git = jest.fn().mockImplementation(() => {
             throw new Error('not a git repository');
         });
 
-        expect(listWorkingTreeFiles(cwd, git)).toEqual([]);
+        expect(() => listWorkingTreeFiles(cwd, git)).toThrow(
+            'not a git repository'
+        );
     });
 
     it('tolerates undefined output', () => {
@@ -93,7 +92,7 @@ describe('collectWorkingTreeLineRanges', () => {
 
         expect(git).toHaveBeenCalledTimes(1);
         expect(git).toHaveBeenCalledWith(
-            ['-c', 'core.quotePath=false', 'diff', 'HEAD', '--unified=0', '--no-color', '-M', '--relative'],
+            ['-c', 'core.quotePath=false', 'diff', 'HEAD', '--unified=0', '--inter-hunk-context=0', '--no-color', '--no-ext-diff', '--src-prefix=a/', '--dst-prefix=b/', '-M', '--relative'],
             cwd
         );
     });

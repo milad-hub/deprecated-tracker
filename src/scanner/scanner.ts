@@ -732,19 +732,24 @@ export class Scanner {
   }
 
   private isTrustedExternalPackage(packageName: string): boolean {
-    if (this.trustedExternalPackages.has(packageName)) {
-      return true;
-    }
-    for (const trusted of this.trustedExternalPackages) {
-      if (
-        trusted.startsWith("@") &&
-        !trusted.includes("/") &&
-        packageName.startsWith(`${trusted}/`)
-      ) {
-        return true;
-      }
-    }
-    return false;
+    const names = [packageName, this.getTypedPackageName(packageName)];
+    return names.some(
+      (name) =>
+        this.trustedExternalPackages.has(name) ||
+        [...this.trustedExternalPackages].some(
+          (trusted) =>
+            trusted.startsWith("@") &&
+            !trusted.includes("/") &&
+            name.startsWith(`${trusted}/`),
+        ),
+    );
+  }
+
+  private getTypedPackageName(packageName: string): string {
+    const typed = packageName.replace(/^@types\//, "");
+    return typed !== packageName && typed.includes("__")
+      ? `@${typed.replace("__", "/")}`
+      : typed;
   }
 
   private createProgramContexts(
@@ -1064,7 +1069,6 @@ export class Scanner {
   ): void {
     const declarations = this.getReferencedDeclarations(node, checker);
     if (!declarations || declarations.length === 0) return;
-    if (declarations.some((declaration) => declaration === node.parent)) return;
 
     // Counted only if this usage produces no item at all: a symbol resolving to
     // both a suppressed package and a reported one was never hidden.
@@ -1213,14 +1217,26 @@ export class Scanner {
     };
 
     if (ts.isIdentifier(node)) {
-      add(this.overloadAware(node, this.getSymbolDeclarations(node, checker)));
+      const referenced = this.getSymbolDeclarations(node, checker);
+      if (referenced?.some((declaration) => declaration === node.parent)) {
+        return [];
+      }
+      add(this.overloadAware(node, this.withMatchingMeaning(node, referenced)));
     }
 
-    if (ts.isBindingElement(node)) {
+    if (
+      ts.isBindingElement(node) &&
+      ts.isObjectBindingPattern(node.parent) &&
+      !node.dotDotDotToken
+    ) {
       const propertyName = this.getNameText(node.propertyName || node.name);
       if (propertyName) {
-        const containerType = checker.getTypeAtLocation(node.parent.parent);
-        add(containerType.getProperty(propertyName)?.getDeclarations());
+        const containerType = checker.getTypeAtLocation(node.parent);
+        add(
+          this.deprecatedAsWhole(
+            containerType.getProperty(propertyName)?.getDeclarations(),
+          ),
+        );
       }
     }
 
@@ -1234,17 +1250,22 @@ export class Scanner {
         (argumentType.isStringLiteral() || argumentType.isNumberLiteral()
           ? String(argumentType.value)
           : null);
-      if (propertyName) add(type.getProperty(propertyName)?.getDeclarations());
-
-      const indexKind =
-        argumentType.flags & ts.TypeFlags.NumberLike
-          ? ts.IndexKind.Number
-          : ts.IndexKind.String;
-      const indexDeclaration = checker.getIndexInfoOfType(
-        type,
-        indexKind,
-      )?.declaration;
-      if (indexDeclaration) add([indexDeclaration]);
+      const property = propertyName
+        ? type.getProperty(propertyName)
+        : undefined;
+      if (property) {
+        add(this.overloadAware(node, property.getDeclarations()));
+      } else {
+        const indexKind =
+          argumentType.flags & ts.TypeFlags.NumberLike
+            ? ts.IndexKind.Number
+            : ts.IndexKind.String;
+        const indexDeclaration = checker.getIndexInfoOfType(
+          type,
+          indexKind,
+        )?.declaration;
+        if (indexDeclaration) add([indexDeclaration]);
+      }
     }
 
     if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
@@ -1283,11 +1304,40 @@ export class Scanner {
     return declarations;
   }
 
-  private overloadAware(
+  private withMatchingMeaning(
     node: ts.Identifier,
     declarations: readonly ts.Declaration[] | undefined,
   ): readonly ts.Declaration[] | undefined {
-    return this.isOverloadSet(declarations) && this.isCallee(node)
+    const isTypeOnly = (declaration: ts.Declaration): boolean =>
+      ts.isInterfaceDeclaration(declaration) ||
+      ts.isTypeAliasDeclaration(declaration);
+    const isValueOnly = (declaration: ts.Declaration): boolean =>
+      ts.isVariableDeclaration(declaration) ||
+      ts.isFunctionDeclaration(declaration);
+    if (
+      !declarations?.some(isTypeOnly) ||
+      declarations.every((declaration) => isTypeOnly(declaration))
+    ) {
+      return declarations;
+    }
+    if (ts.isImportSpecifier(node.parent) || ts.isExportSpecifier(node.parent)) {
+      return declarations.every((declaration) =>
+        this.getCachedDeprecationInfo(declaration),
+      )
+        ? declarations
+        : [];
+    }
+    const hasOtherMeaning = ts.isPartOfTypeNode(node)
+      ? isValueOnly
+      : isTypeOnly;
+    return declarations.filter((declaration) => !hasOtherMeaning(declaration));
+  }
+
+  private overloadAware(
+    node: ts.Identifier | ts.ElementAccessExpression,
+    declarations: readonly ts.Declaration[] | undefined,
+  ): readonly ts.Declaration[] | undefined {
+    return this.getOverloads(declarations).length > 1 && this.isCallee(node)
       ? []
       : this.deprecatedAsWhole(declarations);
   }
@@ -1295,30 +1345,25 @@ export class Scanner {
   private deprecatedAsWhole(
     declarations: readonly ts.Declaration[] | undefined,
   ): readonly ts.Declaration[] | undefined {
-    return !this.isOverloadSet(declarations) ||
-      declarations.every((declaration) =>
-        this.getCachedDeprecationInfo(declaration),
-      )
+    const overloads = this.getOverloads(declarations);
+    return overloads.length < 2 ||
+      overloads.every((overload) => this.getCachedDeprecationInfo(overload))
       ? declarations
-      : [];
+      : declarations?.filter((declaration) => !overloads.includes(declaration));
   }
 
-  private isOverloadSet(
+  private getOverloads(
     declarations: readonly ts.Declaration[] | undefined,
-  ): declarations is readonly ts.Declaration[] {
-    return (
-      declarations !== undefined &&
-      declarations.length > 1 &&
-      declarations.every(
-        (declaration) =>
-          ts.isFunctionDeclaration(declaration) ||
-          ts.isMethodDeclaration(declaration) ||
-          ts.isMethodSignature(declaration),
-      )
+  ): readonly ts.Declaration[] {
+    return (declarations ?? []).filter(
+      (declaration) =>
+        ts.isFunctionDeclaration(declaration) ||
+        ts.isMethodDeclaration(declaration) ||
+        ts.isMethodSignature(declaration),
     );
   }
 
-  private isCallee(node: ts.Identifier): boolean {
+  private isCallee(node: ts.Identifier | ts.ElementAccessExpression): boolean {
     const callee =
       ts.isPropertyAccessExpression(node.parent) && node.parent.name === node
         ? node.parent

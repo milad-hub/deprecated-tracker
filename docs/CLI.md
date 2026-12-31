@@ -111,7 +111,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - uses: milad-hub/deprecated-tracker@v3.0.0
+      - uses: milad-hub/deprecated-tracker@v3.0.1
 ```
 
 Everything is optional:
@@ -119,7 +119,7 @@ Everything is optional:
 | Input | Default | Effect |
 |---|---|---|
 | `path` | `.` | Directory to scan |
-| `version` | `3.0.0` | npm version of the CLI to install; empty uses the one already on PATH |
+| `version` | `3.0.1` | npm version of the CLI to install; empty uses the one already on PATH |
 | `config` | — | Read the rules from this file instead of from the scanned tree |
 | `project-config` | `true` | False ignores `.deprecatedtrackerrc` and the `package.json` block |
 | `baseline` | — | Baseline file, if not the default in the scanned root |
@@ -150,7 +150,7 @@ the file off the base branch first:
           git fetch --depth=1 origin "$BASE_REF"
           git show "origin/$BASE_REF:.github/deprecated-tracker.json" \
             > "$RUNNER_TEMP/deprecated-tracker.json"
-      - uses: milad-hub/deprecated-tracker@v3.0.0
+      - uses: milad-hub/deprecated-tracker@v3.0.1
         with:
           config: ${{ runner.temp }}/deprecated-tracker.json
 ```
@@ -160,7 +160,7 @@ tree is merged into it. Where there is no base-branch file to pin, drop the
 project's configuration instead and scan with the built-in defaults:
 
 ```yaml
-      - uses: milad-hub/deprecated-tracker@v3.0.0
+      - uses: milad-hub/deprecated-tracker@v3.0.1
         with:
           project-config: "false"
 ```
@@ -263,6 +263,8 @@ FAIL — 1 deprecated item(s) on the lines you changed
 **Two details that make it safe to drop into any of the above:**
 
 - **Non-scannable paths are ignored.** A broad glob — `"*"` is a common lint-staged setting — hands over stylesheets, JSON and markdown. Only `.ts`, `.tsx`, `.js`, `.jsx`, `.mts`, `.cts`, `.mjs`, `.cjs` and `.svelte` reach the scanner.
+- **`--staged` reads the staged content.** A file edited again after staging is checked as it will be committed, not as it is on disk.
+- **A Git failure is not an empty set.** If Git cannot list the changed files, `--staged` and `--changed` exit 3 with Git's message.
 - **An empty staged set passes without scanning.** If nothing scannable is staged, the run prints `No staged files to scan.` and exits 0. It never falls back to scanning the whole project, which inside a hook would be both slow and the wrong verdict. Under `--format json` / `--format sarif` it emits an empty document instead of that sentence, so a parser is never handed prose.
 
 **Worth knowing before you wire it up:**

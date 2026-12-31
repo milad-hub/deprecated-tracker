@@ -1,5 +1,5 @@
 import * as path from "path";
-import { DEFAULT_BASELINE_FILE } from "../constants";
+import { DEFAULT_BASELINE_FILE, SCANNABLE_EXTENSIONS } from "../constants";
 
 export type OutputFormat = "text" | "json" | "sarif" | "markdown" | "shields";
 export type AnnotationStyle = "github" | "azure" | "none";
@@ -130,6 +130,13 @@ const FORMATS: OutputFormat[] = [
 ];
 const ANNOTATIONS: AnnotationStyle[] = ["github", "azure", "none"];
 
+function isDashedFileName(argument: string): boolean {
+  return (
+    argument.startsWith("-") &&
+    SCANNABLE_EXTENSIONS.includes(path.extname(argument).toLowerCase())
+  );
+}
+
 export function parseArgs(argv: string[], cwd: string): ParsedArgs {
   const options: CliOptions = {
     root: cwd,
@@ -158,6 +165,10 @@ export function parseArgs(argv: string[], cwd: string): ParsedArgs {
 
   for (let index = 0; index < argv.length; index++) {
     const argument = argv[index];
+    if (collectingFiles && isDashedFileName(argument)) {
+      options.files.push(path.resolve(cwd, argument));
+      continue;
+    }
     const separator = argument.indexOf("=");
     const isLongFlag = argument.startsWith("--") && separator > -1;
     const flag = isLongFlag ? argument.slice(0, separator) : argument;

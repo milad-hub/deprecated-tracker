@@ -1,13 +1,70 @@
+import { execFileSync } from "child_process";
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
 import { PassThrough, Writable } from "stream";
-import { CliOptions } from "../../../src/cli/args";
+import { CliOptions, parseArgs } from "../../../src/cli/args";
 import { startMcpServer } from "../../../src/cli/mcp/server";
 import { sarifUri } from "../../../src/cli/reporters";
+import { indexPlatform } from "../../../src/cli/indexPlatform";
 import { performScan } from "../../../src/cli/scanCore";
 import { collectChangedLineRanges } from "../../../src/scanner/gitChanges";
-import { shiftRanges } from "../../../src/utils";
+import { pathKey, shiftRanges } from "../../../src/utils";
+
+describe("--staged against a real repository", () => {
+  it("judges the staged content, not the copy on disk", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dt-staged-"));
+    const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, stdio: "pipe" });
+    const use = (...calls: string[]) =>
+      fs.writeFileSync(
+        path.join(dir, "use.ts"),
+        ['import { old, fine } from "./lib";', "fine();", ...calls, ""].join("\n"),
+      );
+    fs.writeFileSync(path.join(dir, "tsconfig.json"), '{"include":["*.ts"]}');
+    fs.writeFileSync(
+      path.join(dir, "lib.ts"),
+      "/** @deprecated */\nexport function old(): void {}\nexport function fine(): void {}\n",
+    );
+    const scanStaged = async () => {
+      const parsed = parseArgs(["--staged", "--no-project-config"], dir);
+      if (!parsed.ok) {
+        throw new Error(parsed.error);
+      }
+      return (await performScan(parsed.options, () => undefined)).items.map(({ line }) => line);
+    };
+
+    git("init", "-q");
+    use();
+    git("add", ".");
+    git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "init");
+    use("old();");
+    git("add", ".");
+    use("fine();");
+    expect(await scanStaged()).toEqual([3]);
+
+    git("add", ".");
+    use("fine();", "old();");
+    expect(await scanStaged()).toEqual([]);
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+});
+
+describe("indexPlatform", () => {
+  it("serves staged content to the compiler and everything else from disk", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dt-index-"));
+    const staged = path.join(dir, "staged.ts");
+    const plain = path.join(dir, "plain.ts");
+    fs.writeFileSync(staged, "disk");
+    fs.writeFileSync(plain, "disk");
+    const platform = indexPlatform(new Map([[pathKey(staged), "index"]]));
+    const host = platform.createCompilerHost({});
+
+    expect([platform.readFile(staged), platform.readFile(plain)]).toEqual(["index", "disk"]);
+    expect(host.getSourceFile(staged, 99)?.text).toBe("index");
+    expect(host.getSourceFile(plain, 99)?.text).toBe("disk");
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+});
 
 describe("shiftRanges", () => {
   it("moves a staged line down past lines inserted above it", () => {

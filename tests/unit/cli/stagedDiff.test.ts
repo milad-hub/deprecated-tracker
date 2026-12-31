@@ -3,9 +3,11 @@ import * as path from 'path';
 import {
   collectStagedLineRanges,
   collectUnstagedLineRanges,
+  collectIndexLineRanges,
   listStagedFiles,
   parseDiffByFile,
   onlyScannable,
+  readStagedContents,
 } from '../../../src/cli/stagedDiff';
 import { pathKey } from '../../../src/utils/pathKey';
 
@@ -20,7 +22,11 @@ describe('collectStagedLineRanges', () => {
     'diff',
     ...extra,
     '--unified=0',
+    '--inter-hunk-context=0',
     '--no-color',
+    '--no-ext-diff',
+    '--src-prefix=a/',
+    '--dst-prefix=b/',
     '-M',
     '--relative',
   ];
@@ -150,6 +156,65 @@ describe('collectStagedLineRanges', () => {
     });
   });
 
+  it('numbers index ranges the way the index is, ignoring unstaged edits', () => {
+    const git = runner(
+      section('a.ts', '@@ -3,0 +4 @@'),
+      section('a.ts', '@@ -0,0 +1,5 @@'),
+    );
+    expect(
+      collectIndexLineRanges([path.join(cwd, 'a.ts')], cwd, git).get(
+        pathKey(path.resolve(cwd, 'a.ts')),
+      ),
+    ).toEqual([{ start: 4, end: 4 }]);
+  });
+
+  it('shells out to git by default for the index ranges', () => {
+    (execFileSync as jest.Mock).mockReturnValue('');
+    expect(collectIndexLineRanges([path.join(cwd, 'a.ts')], cwd).size).toBe(0);
+  });
+
+  describe('readStagedContents', () => {
+    const at = (file: string) => path.resolve(cwd, file);
+
+    it('asks git nothing when no file is staged', () => {
+      const git = jest.fn();
+      expect(readStagedContents([], cwd, git).size).toBe(0);
+      expect(git).not.toHaveBeenCalled();
+    });
+
+    it('reads the index copy of scannable files edited since staging', () => {
+      const git = jest.fn((args: string[]) =>
+        args[0] === 'show' ? `index of ${args[1]}` : 'src/a.ts\0lib.ts\0notes.md\0',
+      );
+      expect(readStagedContents([at('src/a.ts'), at('b.ts')], cwd, git)).toEqual(
+        new Map([
+          [pathKey(at('src/a.ts')), 'index of :./src/a.ts'],
+          [pathKey(at('lib.ts')), 'index of :./lib.ts'],
+        ]),
+      );
+    });
+
+    const showFails = (args: string[]): string => {
+      if (args[0] === 'show') {
+        throw new Error('bad object');
+      }
+      return 'a.ts\0';
+    };
+
+    it('fails when a staged file cannot be read from the index', () => {
+      expect(() => readStagedContents([at('a.ts')], cwd, showFails)).toThrow('bad object');
+    });
+
+    it('falls back to disk for a file that is not part of the commit', () => {
+      expect(readStagedContents([at('b.ts')], cwd, showFails).size).toBe(0);
+    });
+
+    it('shells out to git by default', () => {
+      (execFileSync as jest.Mock).mockReturnValue('');
+      expect(readStagedContents([at('a.ts')], cwd).size).toBe(0);
+    });
+  });
+
   describe('parseDiffByFile', () => {
     it('skips a section it cannot name', () => {
       expect(parseDiffByFile('diff --git garbage\n', cwd).size).toBe(0);
@@ -189,11 +254,11 @@ describe('collectStagedLineRanges', () => {
       expect(listStagedFiles(cwd, git)).toEqual([]);
     });
 
-    it('returns nothing outside a git repository', () => {
+    it('fails outside a git repository instead of reporting an empty index', () => {
       const git = jest.fn().mockImplementation(() => {
         throw new Error('not a git repository');
       });
-      expect(listStagedFiles(cwd, git)).toEqual([]);
+      expect(() => listStagedFiles(cwd, git)).toThrow('not a git repository');
     });
 
     it('shells out to git by default', () => {

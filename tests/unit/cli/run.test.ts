@@ -543,7 +543,27 @@ describe("hook mode file discovery", () => {
     jest
       .spyOn(stagedDiff, "collectStagedLineRanges")
       .mockReturnValue(new Map());
+    jest
+      .spyOn(stagedDiff, "collectIndexLineRanges")
+      .mockReturnValue(new Map());
+    jest.spyOn(stagedDiff, "readStagedContents").mockReturnValue(new Map());
   };
+
+  it.each(["--staged", "--changed"])(
+    "fails instead of passing when git cannot list files for %s",
+    async (flag) => {
+      const scanFiles = scanFilesReturns([]);
+      const angry = (): never => {
+        throw new Error("not a git repository");
+      };
+      jest.spyOn(stagedDiff, "listStagedFiles").mockImplementation(angry);
+      jest.spyOn(stagedDiff, "listWorkingTreeFiles").mockImplementation(angry);
+
+      expect(await invoke(flag)).toBe(CLI_EXIT.SCAN_FAILED);
+      expect(stderr()).toContain("not a git repository");
+      expect(scanFiles).not.toHaveBeenCalled();
+    },
+  );
 
   afterEach(() => {
     jest.restoreAllMocks();

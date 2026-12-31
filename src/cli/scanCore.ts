@@ -1,6 +1,10 @@
 import { ConfigReader, ConfigSource } from "../config/configReader";
 import { CLI_EXIT } from "../constants";
-import { DeprecatedItem, DeprecatedTrackerConfig } from "../interfaces";
+import {
+  DeprecatedItem,
+  DeprecatedTrackerConfig,
+  ScannerPlatform,
+} from "../interfaces";
 import { Scanner } from "../scanner/scanner";
 import { isWithinChangedLines } from "../utils";
 import { CliOptions } from "./args";
@@ -11,12 +15,15 @@ import {
   readBaseline,
 } from "./baseline";
 import { ignoresFromConfig, tagsFromConfig } from "./configScannerDeps";
+import { indexPlatform } from "./indexPlatform";
 import {
+  collectIndexLineRanges,
   collectStagedLineRanges,
   collectWorkingTreeLineRanges,
   listStagedFiles,
   listWorkingTreeFiles,
   onlyScannable,
+  readStagedContents,
 } from "./stagedDiff";
 
 export interface ScanOutcome {
@@ -71,9 +78,23 @@ export async function performScan(
   }
   const { config, source: configSource } = resolved;
   const hookMode = options.hook;
-  const targets = hookMode
-    ? onlyScannable(discoverTargets(options).concat(options.files))
-    : [];
+  const readsIndex = options.staged && !options.changed;
+  let targets: string[] = [];
+  let platform: ScannerPlatform | undefined;
+  if (hookMode) {
+    try {
+      const discovered = onlyScannable(discoverTargets(options));
+      targets = discovered.concat(onlyScannable(options.files));
+      if (readsIndex) {
+        platform = indexPlatform(readStagedContents(discovered, options.root));
+      }
+    } catch (error) {
+      throw new ScanError(
+        `Could not read the changed files from git: ${message(error)}`,
+        CLI_EXIT.SCAN_FAILED,
+      );
+    }
+  }
 
   // Nothing scannable. Passing is the only sane answer — the change touched
   // nothing this tool has an opinion about — and the baseline stays unread, so
@@ -103,6 +124,7 @@ export async function performScan(
       ignoresFromConfig(config),
       tagsFromConfig(config),
       config,
+      platform,
     );
     items = hookMode
       ? await scanner.scanWorkspaceFiles([options.root], targets)
@@ -117,9 +139,12 @@ export async function performScan(
   // Default in hook mode: report only what this change actually wrote. It needs
   // no baseline, and touching a legacy file stays free.
   if (hookMode && !options.wholeFiles) {
-    const ranges = options.workingTreeRanges
-      ? collectWorkingTreeLineRanges(targets, options.root)
-      : collectStagedLineRanges(targets, options.root);
+    const collectRanges = options.workingTreeRanges
+      ? collectWorkingTreeLineRanges
+      : readsIndex
+        ? collectIndexLineRanges
+        : collectStagedLineRanges;
+    const ranges = collectRanges(targets, options.root);
     items = items.filter((item) =>
       isWithinChangedLines(item.filePath, item.line, ranges),
     );
