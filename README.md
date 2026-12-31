@@ -340,6 +340,13 @@ The extension checks all of this itself. When you open the Deprecated Tracker vi
 
 Scanning respects your TypeScript/JavaScript configuration, so it only looks at files that are actually part of your project.
 
+## Privacy
+
+- **The extension and the CLI make no network requests.** They read your project on your machine and collect no usage data.
+- **The extension keeps its data in VS Code's workspace storage**: up to 10 past scans, your ignore rules, your custom tags and the Scan Changes settings. Clear the scans from the history list and the rules under **Manage Ignores**.
+- **The CLI writes only what you ask for**: the baseline file, a report with `--output`, or the agent entry with `mcp install`. That entry starts the server through `npx`, which can download the package from npm.
+- **The browser page reads the repository you enter from GitHub** and scans it in the page. Nothing is uploaded.
+
 ## Development
 
 ```bash
@@ -352,8 +359,10 @@ Node 18+ and npm 9+. Press `F5` in VS Code to launch the extension in a debug wi
 
 ## Contributing
 
-Found a bug? Have an idea? Issues and pull requests are welcome.
+Found a bug? Have an idea? [Issues](https://github.com/milad-hub/deprecated-tracker/issues) and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) covers the setup, the checks and how a release works, and [CHANGELOG.md](CHANGELOG.md) lists what changed in each version.
+
+Found a security problem? Please report it privately, as described in [SECURITY.md](SECURITY.md).
 
 ## License
 
-MIT License - feel free to use this however you want.
+[MIT License](LICENSE) - feel free to use this however you want.

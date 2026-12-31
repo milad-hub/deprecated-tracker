@@ -2,13 +2,11 @@
 
 ## Supported versions
 
-Fixes land on the latest released version only. There are no maintenance
-branches for older releases.
+Only the latest released version gets fixes. There are no maintenance branches
+for older releases, so update before you report.
 
-| Version | Supported |
-| ------- | --------- |
-| 2.4.x   | Yes       |
-| < 2.4   | No        |
+The [changelog](https://github.com/milad-hub/deprecated-tracker/blob/main/CHANGELOG.md)
+shows the latest version.
 
 ## Reporting a vulnerability
 
