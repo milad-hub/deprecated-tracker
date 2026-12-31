@@ -26,6 +26,7 @@ noted as such in its own section.
 
 ### Fixed
 
+- **The results panel lists its rows again.** Since 2.14.0 it showed the totals but "No items match the current filters" in place of every result.
 - **`const { oldProp } = obj` is reported.** Only the renamed form, `{ oldProp: x }`, used to be.
 - **`--staged` checks the staged source.** It used to read the files on disk, so a staged deprecated call passed the hook if it had been edited away without staging that edit. Settings, `tsconfig.json` and the baseline are still read from disk.
 - **A Git failure no longer passes the hook.** `--staged` and `--changed` exit 3 with Git's own message when the changed files cannot be listed. They used to print "No staged files to scan." and exit 0.
