@@ -38,9 +38,9 @@
   /** Identity of the declaration an item belongs to. */
   function groupKeyFor(item) {
     if (item.kind === 'usage' && item.deprecatedDeclaration) {
-      return `${item.deprecatedDeclaration.name}|${item.deprecatedDeclaration.filePath}`;
+      return `${item.deprecatedDeclaration.name}|${item.deprecatedDeclaration.filePath}|${item.deprecatedDeclaration.line}`;
     }
-    return `${item.name}|${item.filePath}`;
+    return `${item.name}|${item.filePath}|${item.line}`;
   }
 
   // Set by clicking a band segment; null means "no classification filter".
@@ -798,16 +798,11 @@
     const groupedResults = new Map();
 
     items.forEach((item) => {
-      let key;
-      let groupName;
-
-      if (item.kind === 'usage' && item.deprecatedDeclaration) {
-        key = `${item.deprecatedDeclaration.name}|${item.deprecatedDeclaration.filePath}|${item.deprecatedDeclaration.line}`;
-        groupName = item.deprecatedDeclaration.name;
-      } else {
-        key = `${item.name}|${item.filePath}|${item.line}`;
-        groupName = item.name;
-      }
+      const key = groupKeyFor(item);
+      const groupName =
+        item.kind === 'usage' && item.deprecatedDeclaration
+          ? item.deprecatedDeclaration.name
+          : item.name;
 
       if (!groupedResults.has(key)) {
         groupedResults.set(key, {
